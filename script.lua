@@ -2023,42 +2023,44 @@ local function main()
 		end})
 
 		context:Register("TELEPORT_TO",{Name = "Teleport To", IconMap = Explorer.MiscIcons, Icon = "TeleportTo", OnClick = function()
-			local sList = selection.List
-			local plrRP = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+			local character = plr.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not root then return end
 
-			if not plrRP then return end
+			local offset = Settings.Explorer and Settings.Explorer.TeleportToOffset
+			if typeof(offset) ~= "Vector3" then
+				offset = Vector3.new(0, 0, 0)
+			end
 
-			for _,node in next, sList do
-				local Obj = node.Obj
+			local function getTarget(obj)
+				if obj:IsA("BasePart") then
+					return obj.Position, obj.CanCollide
+				elseif obj:IsA("Model") then
+					local primary = obj.PrimaryPart
+					if primary then
+						return primary.Position, primary.CanCollide
+					end
+					local part = obj:FindFirstChildWhichIsA("BasePart", true)
+					if part then
+						return part.Position, part.CanCollide
+					end
+					local ok, pivot = pcall(obj.GetPivot, obj)
+					if ok and pivot then
+						return pivot.Position, false
+					end
+				end
+				return nil
+			end
 
-				if Obj:IsA("BasePart") then
-					if Obj.CanCollide then
-						plr.Character:MoveTo(Obj.Position)
+			for _, node in next, selection.List do
+				local position, collides = getTarget(node.Obj)
+				if position then
+					if collides then
+						character:MoveTo(position)
 					else
-						plrRP.CFrame = CFrame.new(Obj.Position + Settings.Explorer.TeleportToOffset)
+						character:PivotTo(CFrame.new(position + offset))
 					end
 					break
-				elseif Obj:IsA("Model") then
-					if Obj.PrimaryPart then
-						if Obj.PrimaryPart.CanCollide then
-							plr.Character:MoveTo(Obj.PrimaryPart.Position)
-						else
-							plrRP.CFrame = CFrame.new(Obj.PrimaryPart.Position + Settings.Explorer.TeleportToOffset)
-						end
-						break
-					else
-						local part = Obj:FindFirstChildWhichIsA("BasePart", true)
-						if part and nodes[part] then
-							if part.CanCollide then
-								plr.Character:MoveTo(part.Position)
-							else
-								plrRP.CFrame = CFrame.new(part.Position + Settings.Explorer.TeleportToOffset)
-							end
-							break
-						elseif Obj.WorldPivot then
-							plrRP.CFrame = Obj.WorldPivot
-						end
-					end
 				end
 			end
 		end})
